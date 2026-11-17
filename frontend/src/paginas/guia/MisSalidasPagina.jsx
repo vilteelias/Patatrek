@@ -23,6 +23,7 @@ export default function MisSalidasPagina() {
       cargando={cargando}
       error={error}
       onVerParticipantes={(idSalida) => navigate(`/guia/salidas/${idSalida}`)}
+      onControlAsistencia={(idSalida) => navigate(`/guia/salidas/${idSalida}/control`)}
     />
   );
 }

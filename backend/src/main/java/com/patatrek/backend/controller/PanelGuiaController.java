@@ -31,6 +31,12 @@ public class PanelGuiaController {
         return service.misSalidas();
     }
 
+    /** Salidas de hoy habilitadas para el control de asistencia (desde 1 hora antes de su inicio). */
+    @GetMapping("/salidas/asistencia")
+    public List<SalidaGuiaResponse> salidasParaAsistencia() {
+        return service.salidasParaControl();
+    }
+
     @GetMapping("/salidas/{id}")
     public SalidaGuiaResponse salida(@PathVariable Long id) {
         return service.detalleSalida(id);

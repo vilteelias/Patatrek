@@ -24,7 +24,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -42,6 +44,12 @@ public class OperacionTerrenoService {
 
     private static final Set<EstadoSalida> ESTADOS_PARA_CONTROL = EnumSet.of(EstadoSalida.DISPONIBLE, EstadoSalida.COMPLETA);
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** El control de asistencia se habilita esta cantidad de tiempo antes de la hora de inicio de la salida. */
+    private static final Duration ANTICIPACION_CONTROL = Duration.ofHours(1);
+    /** Zona horaria con la que se evalúa "hoy" y "una hora antes" (no depende de la zona del servidor). */
+    private static final ZoneId ZONA = ZoneId.of("America/Argentina/Buenos_Aires");
 
     private final GuiaRepository guiaRepository;
     private final AsignacionGuiaRepository asignacionGuiaRepository;
@@ -119,6 +127,21 @@ public class OperacionTerrenoService {
                 .toList();
     }
 
+    /**
+     * Salidas que el guía puede controlar ahora (CU-15): son de hoy, ya falta 1 hora o menos para su hora de
+     * inicio y todavía están Disponibles o Completas (no se hizo el control).
+     */
+    @Transactional(readOnly = true)
+    public List<SalidaGuiaResponse> salidasParaControl() {
+        Guia guia = guiaActual();
+        List<AsignacionGuia> habilitadas = asignacionGuiaRepository.findByGuiaIdUsuario(guia.getIdUsuario()).stream()
+                .filter(a -> puedeControlarAsistencia(a.getSalida()))
+                .toList();
+        return armarRespuestas(habilitadas).stream()
+                .sorted(Comparator.comparing(SalidaGuiaResponse::horaInicio))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public SalidaGuiaResponse detalleSalida(Long idSalida) {
         return armarRespuestas(List.of(asignacionDelGuia(idSalida))).get(0);
@@ -160,6 +183,8 @@ public class OperacionTerrenoService {
             throw new ReglaNegocioException(
                     "El control de asistencia solo se puede hacer antes de iniciar la salida (estado Disponible o Completa).");
         }
+
+        validarVentanaDeControl(salida);
 
         List<Participante> nomina = nomina(idSalida);
         if (nomina.isEmpty()) {
@@ -284,6 +309,31 @@ public class OperacionTerrenoService {
                         "No estás asignado a esta salida o la salida no existe."));
     }
 
+    private static LocalDateTime inicioDe(Salida s) {
+        return LocalDateTime.of(s.getFechaInicio(), s.getHoraInicio());
+    }
+
+    /** true si la salida está en un estado controlable y estamos dentro de la ventana (hoy, desde 1 h antes). */
+    private boolean puedeControlarAsistencia(Salida s) {
+        if (!ESTADOS_PARA_CONTROL.contains(s.getEstadoSalida())) return false;
+        LocalDateTime ahora = LocalDateTime.now(ZONA);
+        return s.getFechaInicio().equals(ahora.toLocalDate())
+                && !ahora.isBefore(inicioDe(s).minus(ANTICIPACION_CONTROL));
+    }
+
+    private void validarVentanaDeControl(Salida s) {
+        LocalDateTime ahora = LocalDateTime.now(ZONA);
+        if (!s.getFechaInicio().equals(ahora.toLocalDate())) {
+            throw new ReglaNegocioException("El control de asistencia solo se puede hacer el día de la salida ("
+                    + s.getFechaInicio().format(FECHA) + ").");
+        }
+        LocalDateTime habilitadaDesde = inicioDe(s).minus(ANTICIPACION_CONTROL);
+        if (ahora.isBefore(habilitadaDesde)) {
+            throw new ReglaNegocioException("El control de asistencia se habilita una hora antes de la salida, a las "
+                    + habilitadaDesde.toLocalTime().format(HORA) + ".");
+        }
+    }
+
     private List<Participante> nomina(Long idSalida) {
         return participanteRepository.findByReservaSalidaIdSalidaAndReservaEstadoReservaInOrderByApellidoAscNombreAsc(
                 idSalida, EstadoReserva.VIGENTES);
@@ -351,7 +401,7 @@ public class OperacionTerrenoService {
                     responsable, ayudantes, refugiosPorSalida.getOrDefault(s.getIdSalida(), List.of()),
                     s.getObservaciones(), e.isRequiereCertificado(),
                     e.getEquipamientoObligatorio().stream().map(EquipamientoResponse::de).toList(),
-                    s.recorridoVigente(), e.getDescripcionTecnica());
+                    s.recorridoVigente(), e.getDescripcionTecnica(), puedeControlarAsistencia(s));
         }).toList();
     }
 }

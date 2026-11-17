@@ -11,6 +11,11 @@ export function listarMisSalidas() {
   return pedir('/api/guia/salidas');
 }
 
+/** Salidas de hoy habilitadas para el control de asistencia (desde 1 hora antes de su inicio). */
+export function listarSalidasParaAsistencia() {
+  return pedir('/api/guia/salidas/asistencia');
+}
+
 export function obtenerSalidaGuia(idSalida) {
   return pedir(`/api/guia/salidas/${idSalida}`);
 }

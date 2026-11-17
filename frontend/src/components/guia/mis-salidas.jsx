@@ -8,11 +8,14 @@ const PESTANIAS = [
   { valor: 'en-curso', etiqueta: 'En curso', estados: ['EN_CURSO'] },
   { valor: 'finalizadas', etiqueta: 'Finalizadas', estados: ['FINALIZADA', 'CANCELADA'] },
 ];
-export function MisSalidas({ salidas, cargando, error, onVerParticipantes }) {
+export function MisSalidas({ salidas, cargando, error, onVerParticipantes, onControlAsistencia }) {
   const [pestaniaElegida, setPestaniaElegida] = useState(null);
   const grupos = PESTANIAS.map((p) => ({
     ...p,
-    salidas: salidas.filter((s) => p.estados.includes(s.estadoSalida)),
+    // Primero las habilitadas para el control de asistencia; el resto mantiene el orden por fecha y hora.
+    salidas: salidas
+      .filter((s) => p.estados.includes(s.estadoSalida))
+      .sort((a, b) => Number(b.controlAsistenciaHabilitado === true) - Number(a.controlAsistenciaHabilitado === true)),
   }));
   const hayEnCurso = grupos.some((g) => g.valor === 'en-curso' && g.salidas.length > 0);
   const pestaniaActiva = pestaniaElegida ?? (hayEnCurso ? 'en-curso' : 'proximas');
@@ -68,7 +71,11 @@ export function MisSalidas({ salidas, cargando, error, onVerParticipantes }) {
                   <ul className="flex flex-col gap-4">
                     {g.salidas.map((salida) => (
                       <li key={salida.idSalida}>
-                        <SalidaCard salida={salida} onVerParticipantes={onVerParticipantes} />
+                        <SalidaCard
+                          salida={salida}
+                          onVerParticipantes={onVerParticipantes}
+                          onControlAsistencia={onControlAsistencia}
+                        />
                       </li>
                     ))}
                   </ul>

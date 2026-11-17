@@ -32,6 +32,8 @@ public record SalidaGuiaResponse(
         boolean requiereCertificado,
         List<EquipamientoResponse> equipamientoObligatorio,
         String recorrido,
-        String descripcionTecnica
+        String descripcionTecnica,
+        /** true si hoy es el día de la salida, falta 1 hora o menos para el inicio y todavía no se hizo el control. */
+        boolean controlAsistenciaHabilitado
 ) {
 }

@@ -32,6 +32,17 @@ export default function ControlAsistenciaPagina() {
     );
   }
 
+  if (!salida.controlAsistenciaHabilitado) {
+    return (
+      <AvisoSalida
+        titulo="Todavía no podés controlar esta salida"
+        mensaje={`El control de asistencia se habilita una hora antes de la salida y solo el día en que se realiza (${salida.fechaInicio}, ${salida.horaInicio} hs).`}
+        volverA={volverANomina}
+        textoVolver={salida.nombreExcursion}
+      />
+    );
+  }
+
   async function finalizarControl(registros) {
     setErrorGeneral(null);
     setEnviando(true);

@@ -58,14 +58,18 @@ export function NominaSalida({
   const finalizada = estadoSalida === 'FINALIZADA';
   const hayParticipantes = participantes.length > 0;
   const hayResultados = controlRealizado && participantes.some((p) => p.estadoAsistencia !== null);
-  const puedeControlar = (estadoSalida === 'DISPONIBLE' || estadoSalida === 'COMPLETA') && hayParticipantes;
+  const estadoControlable = estadoSalida === 'DISPONIBLE' || estadoSalida === 'COMPLETA';
+  // El backend habilita el control solo el día de la salida, desde 1 hora antes de su inicio.
+  const puedeControlar = estadoControlable && hayParticipantes && salida.controlAsistenciaHabilitado === true;
   const motivoControl = puedeControlar
     ? null
     : controlRealizado
       ? 'El control de asistencia ya se realizó.'
       : !hayParticipantes
         ? 'No hay participantes para controlar.'
-        : 'La salida no admite control de asistencia en este estado.';
+        : estadoControlable
+          ? `Se habilita el día de la salida, una hora antes del inicio (${salida.horaInicio} h).`
+          : 'La salida no admite control de asistencia en este estado.';
   const esResponsable = salida.rolGuia === 'RESPONSABLE';
   const puedeFinalizar = esResponsable && estadoSalida === 'EN_CURSO';
   const motivoFinalizar = puedeFinalizar

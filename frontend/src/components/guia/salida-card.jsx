@@ -1,10 +1,10 @@
-import { Users } from 'lucide-react';
+import { ClipboardCheck, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { EstadoSalidaBadge } from './estado-salida-badge';
 import { formatearHorario, formatearRangoFechas } from './formato';
-export function SalidaCard({ salida, onVerParticipantes }) {
+export function SalidaCard({ salida, onVerParticipantes, onControlAsistencia }) {
   const inactiva = salida.estadoSalida === 'FINALIZADA' || salida.estadoSalida === 'CANCELADA';
   const rol = salida.rolGuia === 'RESPONSABLE' ? 'Guía responsable' : 'Guía ayudante';
   const datos = [
@@ -48,9 +48,18 @@ export function SalidaCard({ salida, onVerParticipantes }) {
           ))}
         </dl>
 
-        <div className="mt-5 flex justify-end">
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
+          {salida.controlAsistenciaHabilitado && onControlAsistencia && (
+            <Button
+              onClick={() => onControlAsistencia(salida.idSalida)}
+              className="h-11 w-full px-6 text-sm font-semibold sm:w-auto"
+            >
+              <ClipboardCheck aria-hidden="true" />
+              Control de asistencia
+            </Button>
+          )}
           <Button
-            variant={inactiva ? 'outline' : 'default'}
+            variant={inactiva || (salida.controlAsistenciaHabilitado && onControlAsistencia) ? 'outline' : 'default'}
             onClick={() => onVerParticipantes(salida.idSalida)}
             className="h-11 w-full px-6 text-sm font-semibold sm:w-auto"
           >
