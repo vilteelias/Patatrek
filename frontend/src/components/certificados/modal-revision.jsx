@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertCircle, AlertTriangle, CheckCircle2, ExternalLink, FileText, Loader2, XCircle } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, ExternalLink, Loader2, XCircle } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
@@ -12,6 +12,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { aprobarCertificado, rechazarCertificado, urlArchivoCertificado } from '@/api/certificados';
 import { formatearFechaCorta } from '@/utilidades/fechas';
+import { useArchivoCertificado, VistaPreviaCertificado } from './vista-previa-certificado';
 import { cn } from '@/lib/utils';
 
 const TITULO = 'font-serif text-xl font-semibold text-foreground';
@@ -25,6 +26,9 @@ export function ModalRevision({ certificado: c, onResuelto, onCerrar }) {
   const [motivo, setMotivo] = useState('');
   const [error, setError] = useState('');
   const [resultado, setResultado] = useState(null);
+  // El administrador solo puede resolver después de ver el archivo (vista previa cargada o abierto en otra pestaña)
+  const [visto, setVisto] = useState(false);
+  const archivo = useArchivoCertificado(c.idCertificadoMedico, c.nombreArchivo);
   const procesando = paso === 'procesando';
   const nombre = `${c.apellido}, ${c.nombre}`;
   const esSegundoEnvio = c.intentosEnvio >= 2;
@@ -68,7 +72,13 @@ export function ModalRevision({ certificado: c, onResuelto, onCerrar }) {
 
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !procesando && onCerrar()}>
-      <DialogContent showCloseButton={false} className="gap-5 rounded-xl p-6 sm:max-w-[500px]">
+      <DialogContent
+        showCloseButton={false}
+        className={cn(
+          'max-h-[92vh] gap-5 overflow-y-auto rounded-xl p-6',
+          paso === 'revisando' ? 'sm:max-w-[760px]' : 'sm:max-w-[500px]',
+        )}
+      >
         {paso === 'revisando' && (
           <>
             <DialogHeader>
@@ -88,21 +98,34 @@ export function ModalRevision({ certificado: c, onResuelto, onCerrar }) {
               </p>
             )}
 
-            <div className="flex flex-col items-center gap-2 rounded-lg border border-border bg-muted/60 p-5 text-center">
-              <FileText className="size-7 text-muted-foreground" aria-hidden="true" />
-              <span className="max-w-full truncate text-sm text-foreground">{c.nombreArchivo ?? 'Certificado médico'}</span>
-              <span className="text-xs text-muted-foreground">Cargado el {formatearFechaCorta(c.fechaSubida)}</span>
+            <VistaPreviaCertificado
+              archivo={archivo}
+              titulo={`Certificado médico de ${nombre}`}
+              onVisto={() => setVisto(true)}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span className="truncate">
+                {c.nombreArchivo ?? 'Certificado médico'} · Cargado el {formatearFechaCorta(c.fechaSubida)}
+              </span>
               <a
                 href={urlArchivoCertificado(c.idCertificadoMedico)}
                 target="_blank"
                 rel="noreferrer"
-                className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'mt-1')}
+                onClick={() => setVisto(true)}
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
               >
                 <ExternalLink aria-hidden="true" />
-                Abrir archivo
+                Abrir en una pestaña nueva
                 <span className="sr-only">(se abre en una pestaña nueva)</span>
               </a>
             </div>
+
+            {!visto && (
+              <p className="text-xs text-muted-foreground" role="status">
+                Revisá el documento para habilitar «Aprobar» y «Rechazar».
+              </p>
+            )}
 
             {mensajeError}
 
@@ -113,12 +136,13 @@ export function ModalRevision({ certificado: c, onResuelto, onCerrar }) {
               <Button
                 variant="outline"
                 size="lg"
+                disabled={!visto}
                 onClick={() => setPaso('rechazando')}
                 className="border-destructive/30 text-destructive hover:bg-destructive/10"
               >
                 Rechazar
               </Button>
-              <Button size="lg" onClick={aprobar}>
+              <Button size="lg" disabled={!visto} onClick={aprobar}>
                 Aprobar
               </Button>
             </DialogFooter>
