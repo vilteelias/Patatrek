@@ -19,3 +19,6 @@ Thumbs.db
 
 # Configuración local personal
 application-local.properties
+
+### Credenciales de correo ###
+correo.local.properties
