@@ -5,20 +5,37 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
+  DialogFooter,
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { aprobarCertificado, rechazarCertificado, urlArchivoCertificado } from '@/api/certificados';
+import { aprobarCertificado, MAX_INTENTOS, rechazarCertificado, urlArchivoCertificado } from '@/api/certificados';
 import { formatearFechaCorta } from '@/utilidades/fechas';
 import { useArchivoCertificado, VistaPreviaCertificado } from './vista-previa-certificado';
 import { cn } from '@/lib/utils';
 
 const TITULO = 'font-serif text-xl font-semibold text-foreground';
 
+/** "2026-11-14" (LocalDate sin zona) → "14 nov 2026", evitando el corrimiento de un día por zona horaria. */
+function fechaDelDia(iso) {
+  if (!iso) return '';
+  const [a, m, d] = iso.split('-').map(Number);
+  return formatearFechaCorta(new Date(a, m - 1, d));
+}
+
+function Dato({ etiqueta, children, ancho = false }) {
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-0.5', ancho && 'col-span-2')}>
+      <dt className="text-xs text-muted-foreground">{etiqueta}</dt>
+      <dd className="break-words text-sm font-medium text-foreground">{children}</dd>
+    </div>
+  );
+}
+
 /**
  * Pasos: revisando → (rechazando) → procesando → exito.
+ * En "revisando" el modal tiene dos columnas: vista previa vertical del archivo y, al lado, los datos y las acciones.
  * Montar con key={idCertificado}. onResuelto(id, estado) actualiza la tabla de fondo.
  */
 export function ModalRevision({ certificado: c, onResuelto, onCerrar }) {
@@ -32,6 +49,10 @@ export function ModalRevision({ certificado: c, onResuelto, onCerrar }) {
   const procesando = paso === 'procesando';
   const nombre = `${c.apellido}, ${c.nombre}`;
   const esSegundoEnvio = c.intentosEnvio >= 2;
+  const diaSalida =
+    c.fechaFinalizacionSalida && c.fechaFinalizacionSalida !== c.fechaInicioSalida
+      ? `${fechaDelDia(c.fechaInicioSalida)} al ${fechaDelDia(c.fechaFinalizacionSalida)}`
+      : fechaDelDia(c.fechaInicioSalida);
 
   async function resolver(accion, volverA) {
     setPaso('procesando');
@@ -75,78 +96,98 @@ export function ModalRevision({ certificado: c, onResuelto, onCerrar }) {
       <DialogContent
         showCloseButton={false}
         className={cn(
-          'max-h-[92vh] gap-5 overflow-y-auto rounded-xl p-6',
-          paso === 'revisando' ? 'sm:max-w-[760px]' : 'sm:max-w-[500px]',
+          'max-h-[94vh] gap-5 overflow-y-auto rounded-xl p-6',
+          paso === 'revisando' ? 'sm:max-w-[980px]' : 'sm:max-w-[500px]',
         )}
       >
         {paso === 'revisando' && (
-          <>
-            <DialogHeader>
-              <DialogTitle className={TITULO}>Revisar certificado</DialogTitle>
-              <DialogDescription>
-                {nombre} · Reserva #{c.idReserva}
-              </DialogDescription>
-            </DialogHeader>
+          <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(300px,350px)]">
+            {/* Columna 1: vista previa vertical del archivo */}
+            <div className="h-[60vh] md:h-[min(78vh,820px)]">
+              <VistaPreviaCertificado
+                archivo={archivo}
+                titulo={`Certificado médico de ${nombre}`}
+                onVisto={() => setVisto(true)}
+              />
+            </div>
 
-            {esSegundoEnvio && (
-              <p className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
-                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                <span>
-                  Este es el segundo envío. Si lo rechazás, quedará <strong>Rechazado Definitivo</strong> y se liberará
-                  el cupo del participante.
-                </span>
-              </p>
-            )}
+            {/* Columna 2: datos y acciones */}
+            <div className="flex min-w-0 flex-col gap-4">
+              <DialogHeader>
+                <DialogTitle className={TITULO}>Revisar certificado</DialogTitle>
+                <DialogDescription>Verificá el documento antes de decidir.</DialogDescription>
+              </DialogHeader>
 
-            <VistaPreviaCertificado
-              archivo={archivo}
-              titulo={`Certificado médico de ${nombre}`}
-              onVisto={() => setVisto(true)}
-            />
+              {esSegundoEnvio && (
+                <p className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Este es el segundo envío. Si lo rechazás, quedará <strong>Rechazado Definitivo</strong> y se
+                    liberará el cupo del participante.
+                  </span>
+                </p>
+              )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span className="truncate">
-                {c.nombreArchivo ?? 'Certificado médico'} · Cargado el {formatearFechaCorta(c.fechaSubida)}
-              </span>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-muted/40 p-4">
+                <Dato etiqueta="Participante" ancho>
+                  {nombre}
+                </Dato>
+                <Dato etiqueta="DNI">{c.dni}</Dato>
+                <Dato etiqueta="Reserva">#{c.idReserva}</Dato>
+                <Dato etiqueta="Excursión" ancho>
+                  {c.nombreExcursion}
+                </Dato>
+                <Dato etiqueta="Fecha de salida" ancho>
+                  {diaSalida}
+                </Dato>
+                <Dato etiqueta="Archivo" ancho>
+                  {c.nombreArchivo ?? 'Certificado médico'}
+                </Dato>
+                <Dato etiqueta="Cargado el">{formatearFechaCorta(c.fechaSubida)}</Dato>
+                <Dato etiqueta="Envío">
+                  {c.intentosEnvio} de {MAX_INTENTOS}
+                </Dato>
+              </dl>
+
               <a
                 href={urlArchivoCertificado(c.idCertificadoMedico)}
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => setVisto(true)}
-                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+                className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}
               >
                 <ExternalLink aria-hidden="true" />
                 Abrir en una pestaña nueva
                 <span className="sr-only">(se abre en una pestaña nueva)</span>
               </a>
+
+              {!visto && (
+                <p className="text-xs text-muted-foreground" role="status">
+                  Revisá el documento para habilitar «Aprobar» y «Rechazar».
+                </p>
+              )}
+
+              {mensajeError}
+
+              <div className="mt-auto flex flex-col gap-2 pt-2">
+                <Button size="lg" disabled={!visto} onClick={aprobar} className="w-full">
+                  Aprobar
+                </Button>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  disabled={!visto}
+                  onClick={() => setPaso('rechazando')}
+                  className="w-full border-destructive/30 text-destructive hover:bg-destructive/10"
+                >
+                  Rechazar
+                </Button>
+                <Button variant="ghost" size="lg" onClick={onCerrar} className="w-full text-muted-foreground">
+                  Cancelar
+                </Button>
+              </div>
             </div>
-
-            {!visto && (
-              <p className="text-xs text-muted-foreground" role="status">
-                Revisá el documento para habilitar «Aprobar» y «Rechazar».
-              </p>
-            )}
-
-            {mensajeError}
-
-            <DialogFooter>
-              <Button variant="ghost" size="lg" onClick={onCerrar} className="text-muted-foreground">
-                Cancelar
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                disabled={!visto}
-                onClick={() => setPaso('rechazando')}
-                className="border-destructive/30 text-destructive hover:bg-destructive/10"
-              >
-                Rechazar
-              </Button>
-              <Button size="lg" disabled={!visto} onClick={aprobar}>
-                Aprobar
-              </Button>
-            </DialogFooter>
-          </>
+          </div>
         )}
 
         {paso === 'rechazando' && (

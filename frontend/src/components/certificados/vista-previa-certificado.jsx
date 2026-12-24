@@ -43,7 +43,8 @@ export function useArchivoCertificado(idCertificado, nombreArchivo) {
 }
 
 /**
- * Vista previa del certificado dentro del modal de revisión.
+ * Vista previa del certificado. Ocupa todo el alto de su contenedor (el modal le da un alto
+ * vertical, tipo hoja), así que el contenedor padre debe definir la altura.
  * Llama a onVisto cuando el archivo terminó de mostrarse (PDF o imagen).
  */
 export function VistaPreviaCertificado({ archivo, titulo, onVisto }) {
@@ -54,7 +55,7 @@ export function VistaPreviaCertificado({ archivo, titulo, onVisto }) {
       <div
         role="status"
         aria-live="polite"
-        className="flex h-[40vh] flex-col items-center justify-center gap-3 rounded-lg border border-border bg-muted/60 text-sm text-muted-foreground"
+        className="flex h-full min-h-[40vh] flex-col items-center justify-center gap-3 rounded-lg border border-border bg-muted/60 text-sm text-muted-foreground"
       >
         <Loader2 className="size-6 animate-spin text-primary" aria-hidden="true" />
         Cargando vista previa…
@@ -64,13 +65,12 @@ export function VistaPreviaCertificado({ archivo, titulo, onVisto }) {
 
   if (error) {
     return (
-      <p
-        role="alert"
-        className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
-      >
-        <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <span>{error} Usá «Abrir en una pestaña nueva» para revisar el documento.</span>
-      </p>
+      <div className="flex h-full min-h-[40vh] items-start rounded-lg border border-border bg-muted/60 p-4">
+        <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{error} Usá «Abrir en una pestaña nueva» para revisar el documento.</span>
+        </p>
+      </div>
     );
   }
 
@@ -80,14 +80,14 @@ export function VistaPreviaCertificado({ archivo, titulo, onVisto }) {
         src={url}
         title={titulo}
         onLoad={onVisto}
-        className="h-[55vh] w-full rounded-lg border border-border bg-white"
+        className="h-full min-h-[60vh] w-full rounded-lg border border-border bg-white"
       />
     );
   }
 
   return (
-    <div className="flex max-h-[55vh] justify-center overflow-auto rounded-lg border border-border bg-muted/60 p-2">
-      <img src={url} alt={titulo} onLoad={onVisto} className="h-auto max-w-full object-contain" />
+    <div className="flex h-full justify-center overflow-auto rounded-lg border border-border bg-muted/60 p-2">
+      <img src={url} alt={titulo} onLoad={onVisto} className="h-auto max-w-full self-start object-contain" />
     </div>
   );
 }
