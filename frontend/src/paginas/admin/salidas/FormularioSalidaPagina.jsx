@@ -47,6 +47,26 @@ function sumarDias(fecha, dias) {
   return fechaValida(d.toISOString().slice(0, 10)) ? d.toISOString().slice(0, 10) : '';
 }
 
+/** Las reservas y los pagos cierran 72 horas (3 días) antes del inicio de la salida. */
+const DIAS_CIERRE_RESERVAS = 3;
+
+/** Fecha de hoy "AAAA-MM-DD" en el horario local del navegador (toISOString usaría UTC y puede adelantar un día). */
+function hoyLocal() {
+  const h = new Date();
+  return `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`;
+}
+
+/** "2026-12-17" → "17/12/2026" */
+const fechaLegible = (f) => f.split('-').reverse().join('/');
+
+/**
+ * Días que tienen los clientes para inscribirse: día de la salida − 3 días − día actual.
+ * Devuelve NaN si la fecha no es válida.
+ */
+function diasDeInscripcion(fechaInicio) {
+  return diasEntre(hoyLocal(), fechaInicio) - DIAS_CIERRE_RESERVAS;
+}
+
 function Seccion({ numero, titulo, descripcion, deshabilitada, aviso, children }) {
   return (
     <section
@@ -80,6 +100,12 @@ function validar(d, excursion, guia, noches, editando) {
     if (d.fechaFinalizacion && !fechaValida(d.fechaFinalizacion)) e.fechaFinalizacion = 'Ingresá una fecha válida.';
     if (!e.fechaInicio && d.fechaInicio && d.horaInicio && new Date(`${d.fechaInicio}T${d.horaInicio}`) <= new Date()) {
       e.fechaInicio = 'La salida tiene que empezar en una fecha y hora futuras.';
+    }
+    // Con 72 horas o menos de anticipación nadie podría reservar: no se permite planificarla
+    if (!e.fechaInicio && d.fechaInicio && diasDeInscripcion(d.fechaInicio) < 1) {
+      e.fechaInicio = `Las reservas cierran 72 horas antes de la salida. La primera fecha posible es el ${fechaLegible(
+        sumarDias(hoyLocal(), DIAS_CIERRE_RESERVAS + 1),
+      )}.`;
     }
     if (!e.fechaInicio && !e.fechaFinalizacion && d.fechaInicio && d.fechaFinalizacion) {
       if (d.fechaFinalizacion < d.fechaInicio) {
@@ -159,6 +185,8 @@ export default function FormularioSalidaPagina() {
   const excursion = opciones?.excursiones.find((e) => String(e.idExcursion) === datos.idExcursion)
     ?? (salida && { idExcursion: salida.idExcursion, nombre: salida.excursion, duracionDias: salida.duracionDias });
   const nochesDelRango = diasEntre(datos.fechaInicio, datos.fechaFinalizacion);
+  const diasInscripcion = diasDeInscripcion(datos.fechaInicio);
+  const cierreInscripcion = diasInscripcion >= 1 ? sumarDias(datos.fechaInicio, -DIAS_CIERRE_RESERVAS) : '';
   // Solo con fechas válidas y un rango razonable se consultan guías y refugios (evita cálculos con años irreales)
   const cronogramaCompleto =
     Boolean(datos.horaInicio && datos.horaFinalizacion) &&
@@ -333,7 +361,13 @@ export default function FormularioSalidaPagina() {
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField id="s-fechaInicio" label="Fecha de inicio" required={!editando} locked={editando} error={errores.fechaInicio}>
-            <Input type="date" min={new Date().toISOString().slice(0, 10)} max={FECHA_MAXIMA} className="h-10 bg-card" {...prop('fechaInicio')} />
+            <Input
+              type="date"
+              min={sumarDias(hoyLocal(), DIAS_CIERRE_RESERVAS + 1)}
+              max={FECHA_MAXIMA}
+              className="h-10 bg-card"
+              {...prop('fechaInicio')}
+            />
           </FormField>
           <FormField id="s-horaInicio" label="Hora de inicio" required={!editando} locked={editando} error={errores.horaInicio}>
             <Input type="time" className="h-10 bg-card" {...prop('horaInicio')} />
@@ -352,6 +386,16 @@ export default function FormularioSalidaPagina() {
             <Input type="time" className="h-10 bg-card" {...prop('horaFinalizacion')} />
           </FormField>
         </div>
+        {!editando && cierreInscripcion && (
+          <p className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-xs text-secondary-foreground">
+            <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+            <span>
+              Los clientes tendrán <strong>{diasInscripcion === 1 ? '1 día' : `${diasInscripcion} días`}</strong> para
+              inscribirse: las reservas se podrán hacer hasta el {fechaLegible(cierreInscripcion)}
+              {datos.horaInicio ? ` a las ${datos.horaInicio} h` : ''} (72 horas antes de la salida).
+            </span>
+          </p>
+        )}
         {noches > 0 && (
           <p className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-xs text-secondary-foreground">
             <Clock className="size-3.5" aria-hidden="true" />

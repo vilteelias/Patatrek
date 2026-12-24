@@ -103,6 +103,22 @@ class SalidaApiTest {
     }
 
     @Test
+    void noPermitePlanificarConMenosDe72HorasDeAnticipacion() throws Exception {
+        // Mañana, pasado mañana y el día siguiente: las reservas ya estarían cerradas
+        for (int dias : new int[]{1, 2, 3}) {
+            mvc.perform(post("/api/admin/salidas").contentType(MediaType.APPLICATION_JSON)
+                            .content(cuerpo(laguna(dias, "brenda.coronel@patatrek.com", 10))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errores.fechaInicio", containsString("72 horas")));
+        }
+
+        // A los 4 días ya queda 1 día de inscripción: la fecha de inicio no se rechaza
+        mvc.perform(post("/api/admin/salidas").contentType(MediaType.APPLICATION_JSON)
+                        .content(cuerpo(laguna(4, "brenda.coronel@patatrek.com", 10))))
+                .andExpect(jsonPath("$.errores.fechaInicio").doesNotExist());
+    }
+
+    @Test
     void planificaUnaSalidaDisponibleConElCupoBaseDelGuia() throws Exception {
         String s = planificar(laguna(60, "brenda.coronel@patatrek.com", 10));
 

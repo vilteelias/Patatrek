@@ -42,6 +42,12 @@ public class GestionSalidaService {
 
     private static final Logger log = LoggerFactory.getLogger(GestionSalidaService.class);
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /**
+     * Las reservas y los pagos cierran 72 horas (3 días) antes del inicio (ver ReservaService). Una salida con
+     * menos anticipación que eso no podría recibir inscripciones, así que no se permite planificarla.
+     */
+    static final int DIAS_CIERRE_RESERVAS = 3;
     private static final DateTimeFormatter FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     /** Salidas que ocupan guías y refugios. */
@@ -526,6 +532,10 @@ public class GestionSalidaService {
 
         if (!fi.atTime(hi).isAfter(LocalDateTime.now())) {
             errores.put("fechaInicio", "La salida tiene que empezar en una fecha y hora futuras.");
+        } else if (!fi.isAfter(LocalDate.now().plusDays(DIAS_CIERRE_RESERVAS))) {
+            // día de la salida − 3 días − hoy tiene que dar al menos 1 día de inscripción para los clientes
+            errores.put("fechaInicio", "Las reservas cierran 72 horas antes de la salida. La primera fecha posible es el "
+                    + LocalDate.now().plusDays(DIAS_CIERRE_RESERVAS + 1).format(FECHA) + ".");
         }
         if (ff.isBefore(fi)) {
             errores.put("fechaFinalizacion", "La fecha de finalización no puede ser anterior a la de inicio.");
